@@ -1,0 +1,9 @@
+node_modules/
+result.json
+token.txt
+storage-state.json
+debug/
+.env
+*.log
+.DS_Store
+Thumbs.db

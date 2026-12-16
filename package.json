@@ -1,0 +1,20 @@
+{
+  "name": "raccoon-checkin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "商汤小浣熊（Raccoon）每日积分自动领取 · GitHub Actions 云端签到",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "checkin": "node checkin.mjs",
+    "status": "node checkin.mjs --status",
+    "login": "node scripts/login.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "playwright": "^1.55.0"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,248 @@
+# 🦝 小浣熊自动签到
+
+每天自动领取[小浣熊](https://xiaohuanxiong.com/work/home)（Raccoon / 商汤办公小浣熊）的每日积分，跑在 GitHub Actions 上，不需要服务器。
+
+> 非官方项目：调用网页端接口并模拟官方验证码流程。接口或风控变化可能导致失效，请自行评估账号风险。
+
+## 它解决什么问题
+
+2026-12-09 起，小浣熊每日积分从"自动到账"改成了**手动领取 + 阿里云验证码**：
+
+```
+GET  /api/web/office/v3/setting_info        → daily_point_claim.status = "claimable"
+POST /api/web/points/v2/daily-claim/prepare → claim_token
+（页面弹出阿里云滑块，验证通过后拿到 captcha_param）
+POST /api/web/points/v2/daily-claim         → { claim_token, captcha_param }
+```
+
+关键点：`captcha_param` 必须**在页面的 `captchaVerifyCallback` 里立即提交**，单独抽出来再请求会一直返回 `1000201`。所以这个项目不是"纯 API 脚本"，而是：
+
+1. 先用 API 查询今天是否还需要领取；
+2. 需要领取时，启动无头 Chrome 打开官方页面；
+3. 在页面里注入阿里云验证码 SDK，用带弧度、变速、抖动的鼠标轨迹拖完滑块；
+4. 在验证码回调里直接调用领取接口；
+5. 再查一次 `setting_info` 复核，生成日报。
+
+## 功能
+
+- ✅ 每日自动领取，已领取时幂等跳过
+- ✅ 真实浏览器 + 官方验证码，不依赖第三方打码平台
+- ✅ 支持系统 Chrome，失败时回退 Playwright Chromium
+- ✅ 失败自动重试（重新 prepare / 刷新滑块），最多 2 轮
+- ✅ 失败保存截图、HTML、页面文本，方便排查
+- ✅ GitHub Actions Step Summary 中文日报
+- ✅ 可选 webhook 通知（企业微信、飞书、Discord、Slack 等）
+- ✅ `--status` 只读巡检，不触发领取
+- ✅ 纯 API 查询 + 浏览器领取分层，方便测试
+
+## 快速开始
+
+### 1. 获取登录 Token
+
+Token 就是浏览器 cookie 里的 `xhx_token`。项目提供了一个本地登录助手：
+
+```bash
+git clone https://github.com/Bring5/raccoon-checkin.git
+cd raccoon-checkin
+npm install
+npm run login
+```
+
+会打开一个真实 Chrome 窗口：
+
+1. 用手机号/验证码或扫码登录小浣熊；
+2. 脚本检测到 `xhx_token` 后自动关闭浏览器；
+3. 终端输出一行 `XHX_TOKEN=...`，复制它。
+
+Token 当前有效期约 30 天，到期前脚本会在日报里提醒。不要把 Token 发到聊天、Issue 或提交到 Git。
+
+> 如果 `npm run login` 找不到 Chrome，先安装 Google Chrome，或设置 `XHX_BROWSER_CHANNEL=msedge` 使用 Edge。
+
+### 2. 创建 GitHub 仓库
+
+在 GitHub 新建一个仓库（推荐 **Private**），把代码推上去：
+
+```bash
+git init
+git add .
+git commit -m "feat: 小浣熊每日积分自动领取"
+git branch -M main
+git remote add origin https://github.com/<你的用户名>/raccoon-checkin.git
+git push -u origin main
+```
+
+### 3. 配置 Secrets
+
+仓库 **Settings → Secrets and variables → Actions → New repository secret**：
+
+| Secret | 必填 | 说明 |
+| --- | --- | --- |
+| `XHX_TOKEN` | ✅ | 上一步得到的 `xhx_token` |
+| `XHX_REFRESH_TOKEN` | 可选 | 有刷新令牌时配置，access token 过期会自动续期 |
+| `NOTIFY_WEBHOOK` | 可选 | 结果 POST 到这个地址，JSON 格式 |
+
+### 4. 手动跑一次
+
+**Actions → 小浣熊每日积分 → Run workflow**。
+
+第一次建议先只读巡检：
+
+```bash
+XHX_TOKEN=... node checkin.mjs --status
+```
+
+本地正常后再跑完整领取。成功时日志里会看到 `"status": "claimed"` 或 `"already_claimed"`。
+
+### 5. 定时任务
+
+工作流默认每天 **08:17（北京时间）** 运行：
+
+```yaml
+schedule:
+  - cron: "17 0 * * *"
+```
+
+GitHub 的 cron 使用 UTC，且高峰期可能延迟几分钟到半小时。要改时间，把 UTC 时间写进 cron 即可（北京时间 = UTC+8）。
+
+## 本地使用
+
+```bash
+# 只查状态，不领取
+XHX_TOKEN=... npm run status
+
+# 完整领取
+XHX_TOKEN=... npm run checkin
+
+# 失败时保存截图/HTML 到 debug/
+XHX_TOKEN=... node checkin.mjs --debug
+
+# 今日已领取，仍强制走一次验证码链路（自检）
+XHX_TOKEN=... node checkin.mjs --force-browser
+```
+
+Windows PowerShell：
+
+```powershell
+$env:XHX_TOKEN = "..."
+npm run status
+```
+
+环境变量：
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `XHX_TOKEN` | 必填 | 登录 JWT，可带 `Bearer ` 前缀 |
+| `XHX_REFRESH_TOKEN` | 空 | 刷新令牌 |
+| `XHX_ORIGIN` | `https://xiaohuanxiong.com` | 站点地址 |
+| `XHX_BROWSER_CHANNEL` | `chrome` | `chrome` / `msedge` / `chromium` |
+| `XHX_BROWSER_EXECUTABLE_PATH` | 空 | 自定义 Chrome 路径 |
+| `XHX_HEADLESS` | `1` | `0` 显示浏览器窗口，便于观察 |
+| `XHX_DEBUG_DIR` | `debug` | 调试文件目录 |
+| `XHX_LOGIN_TIMEOUT_MINUTES` | `10` | 登录助手等待时间 |
+
+## 输出与通知
+
+每次运行会写 `result.json`，并在 Actions Summary 里生成中文日报：
+
+```markdown
+## ✅ 小浣熊每日积分 · 2026-12-17
+
+**结果：领取成功**
+
+| 项目 | 内容 |
+| --- | --- |
+| 今日积分 | 300 |
+| 可用积分 | 1500 |
+| 执行方式 | 真实浏览器 + 阿里云验证码 |
+| Token 到期 | 2027-01-06（剩余 20 天） |
+```
+
+失败时：
+
+- Actions job 变红；
+- Summary 显示错误和提醒；
+- `result.json` / `claim.log` / `debug/**` 作为 Artifact 保留 14 天；
+- 如果配置了 `NOTIFY_WEBHOOK`，会收到 JSON：
+
+```json
+{
+  "title": "小浣熊每日积分",
+  "status": "failed",
+  "ok": false,
+  "date": "2026-12-17",
+  "granted_points": null,
+  "available_points": null,
+  "error": "滑块验证未通过：...",
+  "text": "❌ 小浣熊每日积分 领取失败\n..."
+}
+```
+
+## 常见问题
+
+### 返回 `1000201` / 滑块一直失败
+
+验证码判定失败。脚本已经做了缓动、抖动、变速和刷新重试，但仍可能被风控：
+
+- 先本地 `XHX_HEADLESS=0 node checkin.mjs --debug` 观察；
+- 看 `debug/captcha-failure.png` 和 `.json`；
+- 换一个网络出口（GitHub Actions  IP 可能被重点照顾）；
+- 换 `XHX_BROWSER_CHANNEL=msedge` 或更新 Chrome；
+- 不要高频运行，每天一次即可。
+
+### 返回 `1000204`
+
+今天已经领取过。这是正常结果，Actions 会显示成功。
+
+### 被重定向到登录页 / `AUTH_ACCESS_TOKEN_MISSING`
+
+Token 失效或复制不完整。重新 `npm run login`，更新 `XHX_TOKEN`。
+
+### Actions 里找不到 Chrome
+
+工作流会先尝试系统 Chrome，再回退 `npx playwright install chromium` 安装的 Chromium。如果仍失败，设置 `XHX_BROWSER_CHANNEL: chromium`，或改用 self-hosted runner。
+
+### 定时任务没有按时跑
+
+GitHub Actions 的 schedule 在高峰期会延迟，且仓库 60 天无活动后可能自动暂停。保持仓库活跃，或手动触发一次。延迟到当天较晚一般仍可领取；跨天则按运行当天计算。
+
+## 项目结构
+
+```text
+.
+├── checkin.mjs                 # 主流程：查询 → 领取 → 复核 → result.json
+├── lib/
+│   ├── api.mjs                 # 小浣熊 API、错误码、daily_claim 状态
+│   ├── browser-claim.mjs       # 无头浏览器 + 阿里云滑块 + 页面内领取
+│   ├── token.mjs               # JWT 解析、过期判断、refresh
+│   └── report.mjs              # 中文日报、webhook
+├── scripts/
+│   ├── login.mjs               # 本地登录，读取 xhx_token
+│   └── report.mjs              # Actions Summary / webhook
+├── test/                       # node:test 单元测试
+└── .github/workflows/
+    ├── daily.yml               # 每日签到
+    └── ci.yml                  # push / PR 测试
+```
+
+## 开发
+
+```bash
+npm install
+npm test
+npm run checkin -- --status
+```
+
+测试不需要真实账号，覆盖 Token 解析、错误码映射、日报和 webhook。
+
+## 致谢
+
+验证码流程和滑块轨迹思路参考了这些开源项目：
+
+- [5115qwq/magpie-raccoon](https://github.com/5115qwq/magpie-raccoon)
+- [Emilelu/raccoon-daily-claim](https://github.com/Emilelu/raccoon-daily-claim)
+- [L0NE-6/Raccoon-Daily](https://github.com/L0NE-6/Raccoon-Daily)
+- [Bring5/buddy-checkin](https://github.com/Bring5/buddy-checkin)（项目结构与 Actions 风格）
+
+## License
+
+[MIT](LICENSE)
