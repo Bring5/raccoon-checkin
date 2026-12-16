@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - name: 语法检查
+        run: |
+          node --check checkin.mjs
+          node --check lib/api.mjs
+          node --check lib/token.mjs
+          node --check lib/browser-claim.mjs
+          node --check lib/report.mjs
+          node --check scripts/login.mjs
+          node --check scripts/report.mjs
+      - name: 单元测试
+        run: npm test

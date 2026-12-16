@@ -1,0 +1,75 @@
+name: 小浣熊每日积分
+
+on:
+  schedule:
+    # 08:17 Asia/Shanghai；GitHub 的定时任务可能延迟几分钟到半小时。
+    - cron: "17 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: raccoon-daily
+  cancel-in-progress: false
+
+jobs:
+  checkin:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Shanghai
+      XHX_TOKEN: ${{ secrets.XHX_TOKEN }}
+      XHX_REFRESH_TOKEN: ${{ secrets.XHX_REFRESH_TOKEN }}
+      NOTIFY_WEBHOOK: ${{ secrets.NOTIFY_WEBHOOK }}
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 安装 Playwright 浏览器（系统 Chrome 不可用时的兜底）
+        run: npx playwright install chromium
+
+      - name: 检查 Token 是否配置
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:XHX_TOKEN)) {
+            Write-Error "缺少仓库 Secret：XHX_TOKEN。请按 README 的步骤获取并配置。"
+            exit 1
+          }
+
+      - name: 领取每日积分
+        id: claim
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          node checkin.mjs --debug *> claim.log
+          $code = $LASTEXITCODE
+          Get-Content claim.log
+          exit $code
+
+      - name: 生成日报
+        if: always()
+        shell: pwsh
+        run: node scripts/report.mjs
+
+      - name: 保存运行结果
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: raccoon-result-${{ github.run_id }}
+          path: |
+            result.json
+            claim.log
+            debug/**
+          if-no-files-found: ignore
+          retention-days: 14
