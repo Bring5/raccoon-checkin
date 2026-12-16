@@ -1,5 +1,7 @@
 # 🦝 小浣熊自动签到
 
+![daily check-in](https://github.com/Bring5/raccoon-checkin/actions/workflows/daily.yml/badge.svg)
+
 每天自动领取[小浣熊](https://xiaohuanxiong.com/work/home)（Raccoon / 商汤办公小浣熊）的每日积分，跑在 GitHub Actions 上，不需要服务器。
 
 > 非官方项目：调用网页端接口并模拟官方验证码流程。接口或风控变化可能导致失效，请自行评估账号风险。
@@ -29,7 +31,7 @@ POST /api/web/points/v2/daily-claim         → { claim_token, captcha_param }
 - ✅ 真实浏览器 + 官方验证码，不依赖第三方打码平台
 - ✅ 按 Android / iPhone / 桌面三种设备画像轮换 UA 与视口，规避同一指纹被风控
 - ✅ 支持系统 Chrome，失败时回退 Playwright Chromium
-- ✅ 失败自动重试（重新 prepare / 刷新滑块），最多 2 轮
+- ✅ 失败自动重试（重新 prepare / 刷新滑块），并轮换设备画像
 - ✅ 失败保存截图、HTML、页面文本，方便排查
 - ✅ GitHub Actions Step Summary 中文日报
 - ✅ 可选 webhook 通知（企业微信、飞书、Discord、Slack 等）
