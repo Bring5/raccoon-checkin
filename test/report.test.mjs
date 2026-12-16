@@ -34,6 +34,90 @@ test("buildReport 失败时展示错误", () => {
   assert.equal(report.payload.ok, false);
 });
 
+test("buildReport 支持多账号汇总与邮件主题", () => {
+  const report = buildReport({
+    ok: true,
+    status: "claimed",
+    date: "2026-12-17",
+    totalAccounts: 2,
+    successCount: 2,
+    failedCount: 0,
+    totalGrantedPoints: 600,
+    durationMs: 42_000,
+    accounts: [
+      {
+        account: "账号A",
+        ok: true,
+        status: "claimed",
+        grantedPoints: 300,
+        availablePoints: 1_500,
+        deviceProfile: "android-webview",
+        token: { daysLeft: 20, expiresAt: "2027-01-06T00:00:00.000Z" },
+      },
+      {
+        account: "账号B",
+        ok: true,
+        status: "already_claimed",
+        grantedPoints: null,
+        availablePoints: 900,
+        token: { daysLeft: 2, expiresAt: "2026-12-19T00:00:00.000Z" },
+      },
+    ],
+  });
+  assert.match(report.markdown, /账号A/);
+  assert.match(report.markdown, /账号B/);
+  assert.match(report.markdown, /今日合计：\+600/);
+  assert.match(report.subject, /2\/2 成功/);
+  assert.equal(report.payload.total_accounts, 2);
+  assert.equal(report.payload.accounts.length, 2);
+  assert.equal(report.payload.granted_points, 600);
+});
+
+test("buildReport 多账号有失败时整体标记失败", () => {
+  const report = buildReport({
+    ok: false,
+    status: "failed",
+    date: "2026-12-17",
+    totalAccounts: 2,
+    totalGrantedPoints: 300,
+    error: "1 个账号失败：账号B（token 过期）",
+    accounts: [
+      {
+        account: "账号A",
+        ok: true,
+        status: "claimed",
+        grantedPoints: 300,
+        token: { daysLeft: 20, expiresAt: "2027-01-06T00:00:00.000Z" },
+      },
+      {
+        account: "账号B",
+        ok: false,
+        status: "failed",
+        error: "token 过期",
+      },
+    ],
+  });
+  assert.match(report.markdown, /1\/2 个账号成功/);
+  assert.match(report.markdown, /失败详情/);
+  assert.match(report.subject, /1\/2 成功/);
+  assert.equal(report.payload.ok, false);
+  assert.equal(report.payload.failed_count, 1);
+});
+
+test("buildReport 空账号数组回退单账号失败日报", () => {
+  const report = buildReport({
+    ok: false,
+    status: "failed",
+    date: "2026-12-17",
+    totalAccounts: 0,
+    accounts: [],
+    error: "XHX_ACCOUNTS 不是合法 JSON",
+  });
+  assert.match(report.markdown, /领取失败/);
+  assert.match(report.markdown, /XHX_ACCOUNTS/);
+  assert.equal(report.payload.ok, false);
+});
+
 test("readResult 对缺失文件返回失败结果", () => {
   const result = readResult("/definitely/not/here/result.json");
   assert.equal(result.ok, false);

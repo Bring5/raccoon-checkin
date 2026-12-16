@@ -9,7 +9,9 @@
   },
   "scripts": {
     "checkin": "node checkin.mjs",
+    "multi": "node multi-checkin.mjs",
     "status": "node checkin.mjs --status",
+    "status:multi": "node multi-checkin.mjs --status",
     "login": "node scripts/login.mjs",
     "test": "node --test"
   },

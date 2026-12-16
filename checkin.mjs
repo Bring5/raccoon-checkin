@@ -3,12 +3,16 @@ import { writeFileSync } from "node:fs";
 import { RaccoonApi, ApiError, dailyClaimState } from "./lib/api.mjs";
 import { stripBearer, tokenInfo, refreshAccessToken } from "./lib/token.mjs";
 
+let outputPath = "result.json";
+
 const HELP = `小浣熊每日积分自动领取
 
 用法:
   node checkin.mjs            查询并领取
   node checkin.mjs --status   只读巡检，不领取
   node checkin.mjs --debug    失败时保存截图/HTML
+  node checkin.mjs --out result.json
+                              指定结果文件（多账号脚本会为每个账号单独指定）
   node checkin.mjs --force-browser
                               即使今日已领取也走一次浏览器验证码（自检）
 
@@ -22,12 +26,17 @@ const HELP = `小浣熊每日积分自动领取
 `;
 
 function parseArgs(argv) {
-  const args = { status: false, debug: false, forceBrowser: false, help: false };
-  for (const arg of argv) {
+  const args = { status: false, debug: false, forceBrowser: false, help: false, out: "result.json" };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
     if (arg === "--status" || arg === "-s") args.status = true;
     else if (arg === "--debug") args.debug = true;
     else if (arg === "--force-browser") args.forceBrowser = true;
-    else if (arg === "--help" || arg === "-h") args.help = true;
+    else if (arg === "--out") {
+      const value = argv[++i];
+      if (!value) throw new Error("--out 需要一个文件路径");
+      args.out = value;
+    } else if (arg === "--help" || arg === "-h") args.help = true;
     else throw new Error(`未知参数：${arg}`);
   }
   return args;
@@ -83,6 +92,7 @@ async function main() {
     process.stdout.write(HELP);
     return 0;
   }
+  outputPath = process.env.XHX_RESULT_PATH || args.out;
 
   const date = beijingDate();
   const started = Date.now();
@@ -205,7 +215,7 @@ async function main() {
 
 function finish(result, started, exitCode) {
   result.durationMs = Date.now() - started;
-  writeFileSync("result.json", `${JSON.stringify(result, null, 2)}\n`, "utf8");
+  writeFileSync(outputPath, `${JSON.stringify(result, null, 2)}\n`, "utf8");
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   return exitCode;
 }

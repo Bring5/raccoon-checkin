@@ -28,12 +28,14 @@ POST /api/web/points/v2/daily-claim         → { claim_token, captcha_param }
 ## 功能
 
 - ✅ 每日自动领取，已领取时幂等跳过
+- ✅ 多账号支持：一次运行依次为多个账号领取
 - ✅ 真实浏览器 + 官方验证码，不依赖第三方打码平台
 - ✅ 按 Android / iPhone / 桌面三种设备画像轮换 UA 与视口，规避同一指纹被风控
 - ✅ 支持系统 Chrome，失败时回退 Playwright Chromium
 - ✅ 失败自动重试（重新 prepare / 刷新滑块），并轮换设备画像
 - ✅ 失败保存截图、HTML、页面文本，方便排查
 - ✅ GitHub Actions Step Summary 中文日报
+- ✅ 可选邮件日报（QQ 邮箱 / Gmail / 任意 SMTP）
 - ✅ 可选 webhook 通知（企业微信、飞书、Discord、Slack 等）
 - ✅ `--status` 只读巡检，不触发领取
 - ✅ 纯 API 查询 + 浏览器领取分层，方便测试
@@ -80,9 +82,47 @@ git push -u origin main
 
 | Secret | 必填 | 说明 |
 | --- | --- | --- |
-| `XHX_TOKEN` | ✅ | 上一步得到的 `xhx_token` |
-| `XHX_REFRESH_TOKEN` | 可选 | 有刷新令牌时配置，access token 过期会自动续期 |
+| `XHX_ACCOUNTS` | 二选一 | 多账号 JSON 数组，格式见下方 |
+| `XHX_TOKEN` | 二选一 | 单账号 `xhx_token`；不配置 `XHX_ACCOUNTS` 时使用 |
+| `XHX_REFRESH_TOKEN` | 可选 | 单账号回退时可用；网页端通常没有 refresh token |
 | `NOTIFY_WEBHOOK` | 可选 | 结果 POST 到这个地址，JSON 格式 |
+| `SMTP_USERNAME` | 可选 | 发件邮箱，如 `you@qq.com` |
+| `SMTP_PASSWORD` | 可选 | SMTP 授权码（不是邮箱登录密码） |
+| `MAIL_TO` | 可选 | 收件人，多个用英文逗号分隔 |
+
+多账号推荐配置 `XHX_ACCOUNTS`，值是 JSON 数组，每个元素可以只写 token，也可以带名字：
+
+```json
+[
+  { "name": "账号A", "token": "eyJhbGciOi..." },
+  { "name": "账号B", "token": "eyJhbGciOi..." }
+]
+```
+
+也支持 `["tokenA", "tokenB"]`。账号会按顺序依次签到，互不影响；某个账号失败不会中断其他账号。单账号用户继续用 `XHX_TOKEN` 即可，旧配置完全兼容。
+
+> GitHub Actions Secret 里粘贴 JSON 时保留双引号，不要加 Markdown 代码块。
+
+#### 邮件日报（可选）
+
+再配置三个 Secret 即可开启邮件通知：
+
+| Secret | 示例 | 说明 |
+| --- | --- | --- |
+| `SMTP_USERNAME` | `you@qq.com` | 发件邮箱 |
+| `SMTP_PASSWORD` | QQ 邮箱授权码 | 不是邮箱登录密码 |
+| `MAIL_TO` | `you@qq.com,other@example.com` | 收件人，支持多个 |
+
+默认使用 QQ 邮箱 `smtp.qq.com:465`。用 Gmail 或其他服务时，在仓库 **Variables** 里覆盖：
+
+| Variable | 默认值 | 说明 |
+| --- | --- | --- |
+| `SMTP_SERVER` | `smtp.qq.com` | SMTP 服务器 |
+| `SMTP_PORT` | `465` | 端口 |
+| `SMTP_SECURE` | `true` | 465 用 `true`，587 STARTTLS 用 `false` |
+| `NOTIFY_EMAIL` | 空 | 设为 `false` / `0` 可临时关闭邮件 |
+
+邮件正文是中文 Markdown 日报（多账号会汇总成一张表），并附带 `result.json`。不配置这三个 Secret 时，工作流自动跳过邮件，不影响签到。
 
 ### 4. 手动跑一次
 
@@ -116,6 +156,12 @@ XHX_TOKEN=... npm run status
 # 完整领取
 XHX_TOKEN=... npm run checkin
 
+# 多账号：XHX_ACCOUNTS 是 JSON 数组
+XHX_ACCOUNTS='[{"name":"A","token":"..."},{"name":"B","token":"..."}]' npm run multi
+
+# 多账号只读巡检
+XHX_ACCOUNTS='[...]' npm run status:multi
+
 # 失败时保存截图/HTML 到 debug/
 XHX_TOKEN=... node checkin.mjs --debug
 
@@ -134,8 +180,9 @@ npm run status
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `XHX_TOKEN` | 必填 | 登录 JWT，可带 `Bearer ` 前缀 |
-| `XHX_REFRESH_TOKEN` | 空 | 刷新令牌 |
+| `XHX_ACCOUNTS` | 空 | 多账号 JSON 数组；配置后优先于 `XHX_TOKEN` |
+| `XHX_TOKEN` | 二选一 | 单账号登录 JWT，可带 `Bearer ` 前缀 |
+| `XHX_REFRESH_TOKEN` | 空 | 单账号刷新令牌 |
 | `XHX_ORIGIN` | `https://xiaohuanxiong.com` | 站点地址 |
 | `XHX_BROWSER_CHANNEL` | `chrome` | `chrome` / `msedge` / `chromium` |
 | `XHX_BROWSER_EXECUTABLE_PATH` | 空 | 自定义 Chrome 路径 |
@@ -160,10 +207,26 @@ npm run status
 | Token 到期 | 2027-01-06（剩余 20 天） |
 ```
 
+多账号时，日报会变成汇总表：
+
+```markdown
+## ✅ 小浣熊每日积分 · 2026-12-17
+
+**2 个账号全部成功**
+
+| 账号 | 结果 | 今日积分 | 可用积分 | 备注 |
+| --- | --- | ---: | ---: | --- |
+| 账号A | ✅ 领取成功 | 300 | 1500 | 画像：android-webview |
+| 账号B | ☑️ 今日已领取 | - | 900 | - |
+
+**今日合计：+300 积分**
+```
+
 失败时：
 
 - Actions job 变红；
 - Summary 显示错误和提醒；
+- 如果配置了 SMTP，会收到同样的中文日报邮件（含 `result.json` 附件）；
 - `result.json` / `claim.log` / `debug/**` 作为 Artifact 保留 14 天；
 - 如果配置了 `NOTIFY_WEBHOOK`，会收到 JSON：
 
@@ -213,14 +276,16 @@ GitHub Actions 的 schedule 在高峰期会延迟，且仓库 60 天无活动后
 ```text
 .
 ├── checkin.mjs                 # 主流程：查询 → 领取 → 复核 → result.json
+├── multi-checkin.mjs           # 多账号驱动：逐个调用 checkin.mjs 并汇总
 ├── lib/
 │   ├── api.mjs                 # 小浣熊 API、错误码、daily_claim 状态
+│   ├── accounts.mjs            # XHX_ACCOUNTS / 单账号回退解析
 │   ├── browser-claim.mjs       # 无头浏览器 + 设备画像轮换 + 阿里云滑块 + 页面内领取
 │   ├── token.mjs               # JWT 解析、过期判断、refresh
 │   └── report.mjs              # 中文日报、webhook
 ├── scripts/
 │   ├── login.mjs               # 本地登录，读取 xhx_token
-│   └── report.mjs              # Actions Summary / webhook
+│   └── report.mjs              # Actions Summary / webhook / 邮件正文
 ├── test/                       # node:test 单元测试
 └── .github/workflows/
     ├── daily.yml               # 每日签到

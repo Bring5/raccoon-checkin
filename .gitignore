@@ -1,8 +1,11 @@
 node_modules/
 result.json
+email.md
+email-subject.txt
 token.txt
 storage-state.json
 debug/
+.multi-checkin/
 .env
 *.log
 .DS_Store

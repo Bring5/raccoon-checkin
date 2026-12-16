@@ -27,8 +27,17 @@ jobs:
       # 无头模式即可；验证码按设备画像轮换 UA/视口，避免同一指纹被风控。
       XHX_HEADLESS: "1"
       XHX_TOKEN: ${{ secrets.XHX_TOKEN }}
+      XHX_ACCOUNTS: ${{ secrets.XHX_ACCOUNTS }}
       XHX_REFRESH_TOKEN: ${{ secrets.XHX_REFRESH_TOKEN }}
       NOTIFY_WEBHOOK: ${{ secrets.NOTIFY_WEBHOOK }}
+      # 邮件通知（可选）：不配置这三个 Secret 时自动跳过。
+      SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+      MAIL_TO: ${{ secrets.MAIL_TO }}
+      NOTIFY_EMAIL: ${{ vars.NOTIFY_EMAIL }}
+      SMTP_SERVER: ${{ vars.SMTP_SERVER }}
+      SMTP_PORT: ${{ vars.SMTP_PORT }}
+      SMTP_SECURE: ${{ vars.SMTP_SECURE }}
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
@@ -48,8 +57,8 @@ jobs:
       - name: 检查 Token 是否配置
         shell: pwsh
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:XHX_TOKEN)) {
-            Write-Error "缺少仓库 Secret：XHX_TOKEN。请按 README 的步骤获取并配置。"
+          if ([string]::IsNullOrWhiteSpace($env:XHX_ACCOUNTS) -and [string]::IsNullOrWhiteSpace($env:XHX_TOKEN)) {
+            Write-Error "缺少仓库 Secret：XHX_ACCOUNTS（多账号）或 XHX_TOKEN（单账号）。请按 README 的步骤获取并配置。"
             exit 1
           }
 
@@ -59,7 +68,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Continue"
-          $nodeArgs = @("checkin.mjs", "--debug")
+          $nodeArgs = @("multi-checkin.mjs", "--debug")
           if ("${{ inputs.force_browser }}" -eq "true") { $nodeArgs += "--force-browser" }
           node @nodeArgs *> claim.log
           $code = $LASTEXITCODE
@@ -68,8 +77,34 @@ jobs:
 
       - name: 生成日报
         if: always()
+        id: report
         shell: pwsh
         run: node scripts/report.mjs
+
+      - name: 发送邮件日报（可选）
+        if: >-
+          always()
+          && steps.report.outputs.mail_subject != ''
+          && env.SMTP_USERNAME != ''
+          && env.SMTP_PASSWORD != ''
+          && env.MAIL_TO != ''
+          && env.NOTIFY_EMAIL != 'false'
+          && env.NOTIFY_EMAIL != '0'
+        continue-on-error: true
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: ${{ env.SMTP_SERVER || 'smtp.qq.com' }}
+          server_port: ${{ env.SMTP_PORT || 465 }}
+          secure: ${{ env.SMTP_SECURE || 'true' }}
+          username: ${{ env.SMTP_USERNAME }}
+          password: ${{ env.SMTP_PASSWORD }}
+          to: ${{ env.MAIL_TO }}
+          from: ${{ env.SMTP_USERNAME }}
+          subject: ${{ steps.report.outputs.mail_subject }}
+          convert_markdown: true
+          body: file://email.md
+          html_body: file://email.md
+          attachments: result.json
 
       - name: 保存运行结果
         if: always()
@@ -78,6 +113,7 @@ jobs:
           name: raccoon-result-${{ github.run_id }}
           path: |
             result.json
+            email.md
             claim.log
             debug/**
           if-no-files-found: ignore

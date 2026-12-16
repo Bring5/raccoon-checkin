@@ -1,17 +1,32 @@
 #!/usr/bin/env node
-import { appendFileSync } from "node:fs";
+import { appendFileSync, writeFileSync } from "node:fs";
 import { buildReport, readResult, sendWebhook } from "../lib/report.mjs";
 
 const result = readResult(process.argv[2] || "result.json");
 const report = buildReport(result);
+const markdown = `${report.markdown.trimEnd()}\n`;
 
-process.stdout.write(`${report.markdown}\n`);
+writeFileSync("email.md", markdown, "utf8");
+writeFileSync("email-subject.txt", `${report.subject}\n`, "utf8");
+process.stdout.write(markdown);
 
 if (process.env.GITHUB_STEP_SUMMARY) {
   try {
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${report.markdown}\n`, "utf8");
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown, "utf8");
   } catch (error) {
     console.error(`无法写入 GITHUB_STEP_SUMMARY：${error.message}`);
+  }
+}
+
+if (process.env.GITHUB_OUTPUT) {
+  try {
+    appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      `mail_subject=${report.subject.replace(/\r?\n/g, " ")}\n`,
+      "utf8",
+    );
+  } catch (error) {
+    console.error(`无法写入 GITHUB_OUTPUT：${error.message}`);
   }
 }
 
