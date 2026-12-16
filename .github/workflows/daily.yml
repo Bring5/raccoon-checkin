@@ -5,6 +5,11 @@ on:
     # 08:17 Asia/Shanghai；GitHub 的定时任务可能延迟几分钟到半小时。
     - cron: "17 0 * * *"
   workflow_dispatch:
+    inputs:
+      force_browser:
+        description: "已领取时也启动浏览器验证滑块（测试用）"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -52,7 +57,9 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Continue"
-          node checkin.mjs --debug *> claim.log
+          $nodeArgs = @("checkin.mjs", "--debug")
+          if ("${{ inputs.force_browser }}" -eq "true") { $nodeArgs += "--force-browser" }
+          node @nodeArgs *> claim.log
           $code = $LASTEXITCODE
           Get-Content claim.log
           exit $code
