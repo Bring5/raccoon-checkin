@@ -95,6 +95,7 @@ async function main() {
     availablePoints: null,
     claimStatus: null,
     browser: null,
+    deviceProfile: null,
     durationMs: 0,
     token: null,
     forceBrowser: args.forceBrowser,
@@ -164,6 +165,7 @@ async function main() {
       debugDir: args.debug ? process.env.XHX_DEBUG_DIR || "debug" : "",
     });
     result.browser = browserResult.browser;
+    result.deviceProfile = browserResult.deviceProfile || null;
     result.grantedPoints = browserResult.grantedPoints ?? null;
     result.availablePoints = browserResult.availablePoints ?? result.availablePoints;
     result.captchaVerified = Boolean(

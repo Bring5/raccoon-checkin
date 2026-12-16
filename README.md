@@ -27,6 +27,7 @@ POST /api/web/points/v2/daily-claim         → { claim_token, captcha_param }
 
 - ✅ 每日自动领取，已领取时幂等跳过
 - ✅ 真实浏览器 + 官方验证码，不依赖第三方打码平台
+- ✅ 按 Android / iPhone / 桌面三种设备画像轮换 UA 与视口，规避同一指纹被风控
 - ✅ 支持系统 Chrome，失败时回退 Playwright Chromium
 - ✅ 失败自动重试（重新 prepare / 刷新滑块），最多 2 轮
 - ✅ 失败保存截图、HTML、页面文本，方便排查
@@ -54,7 +55,7 @@ npm run login
 2. 脚本检测到 `xhx_token` 后自动关闭浏览器；
 3. 终端输出一行 `XHX_TOKEN=...`，复制它。
 
-Token 当前有效期约 30 天，到期前脚本会在日报里提醒。不要把 Token 发到聊天、Issue 或提交到 Git。
+Token 当前有效期约 30 天，到期前脚本会在日报里提醒。网页端 cookie 通常只有 `xhx_token`，没有 refresh token；到期后重新 `npm run login` 更新 Secret 即可。不要把 Token 发到聊天、Issue 或提交到 Git。
 
 > 如果 `npm run login` 找不到 Chrome，先安装 Google Chrome，或设置 `XHX_BROWSER_CHANNEL=msedge` 使用 Edge。
 
@@ -181,11 +182,11 @@ npm run status
 
 ### 返回 `1000201` / 滑块一直失败
 
-验证码判定失败。脚本已经做了缓动、抖动、变速和刷新重试，但仍可能被风控：
+验证码判定失败。脚本已经做了缓动、抖动、变速、刷新重试，并在失败后轮换设备画像：
 
-- 先本地 `XHX_HEADLESS=0 node checkin.mjs --debug` 观察；
+- 它会依次尝试 Android WebView、iPhone Safari、桌面 Chrome 三种 UA / 视口；GitHub Actions 上默认无头模式即可通过；
+- 先本地 `node checkin.mjs --debug --force-browser` 观察；
 - 看 `debug/captcha-failure.png` 和 `.json`；
-- 换一个网络出口（GitHub Actions  IP 可能被重点照顾）；
 - 换 `XHX_BROWSER_CHANNEL=msedge` 或更新 Chrome；
 - 不要高频运行，每天一次即可。
 
@@ -199,7 +200,7 @@ Token 失效或复制不完整。重新 `npm run login`，更新 `XHX_TOKEN`。
 
 ### Actions 里找不到 Chrome
 
-工作流会先尝试系统 Chrome，再回退 `npx playwright install chromium` 安装的 Chromium。如果仍失败，设置 `XHX_BROWSER_CHANNEL: chromium`，或改用 self-hosted runner。
+工作流会先尝试系统 Chrome，再回退 `npx playwright install chromium` 安装的 Chromium。如果仍失败，设置 `XHX_BROWSER_CHANNEL: chromium`。
 
 ### 定时任务没有按时跑
 
@@ -212,7 +213,7 @@ GitHub Actions 的 schedule 在高峰期会延迟，且仓库 60 天无活动后
 ├── checkin.mjs                 # 主流程：查询 → 领取 → 复核 → result.json
 ├── lib/
 │   ├── api.mjs                 # 小浣熊 API、错误码、daily_claim 状态
-│   ├── browser-claim.mjs       # 无头浏览器 + 阿里云滑块 + 页面内领取
+│   ├── browser-claim.mjs       # 无头浏览器 + 设备画像轮换 + 阿里云滑块 + 页面内领取
 │   ├── token.mjs               # JWT 解析、过期判断、refresh
 │   └── report.mjs              # 中文日报、webhook
 ├── scripts/
@@ -242,6 +243,8 @@ npm run checkin -- --status
 - [Emilelu/raccoon-daily-claim](https://github.com/Emilelu/raccoon-daily-claim)
 - [L0NE-6/Raccoon-Daily](https://github.com/L0NE-6/Raccoon-Daily)
 - [Bring5/buddy-checkin](https://github.com/Bring5/buddy-checkin)（项目结构与 Actions 风格）
+
+设备画像轮换的思路来自 [Emilelu/raccoon-daily-claim](https://github.com/Emilelu/raccoon-daily-claim) 的 sidecar 说明：同一 UA 连续成功后，阿里云风控会让滑块稳定判“验证失败”，换 UA 后同一账号可立即通过。
 
 ## License
 
