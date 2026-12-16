@@ -122,7 +122,7 @@ git push -u origin main
 | `SMTP_SECURE` | `true` | 465 用 `true`，587 STARTTLS 用 `false` |
 | `NOTIFY_EMAIL` | 空 | 设为 `false` / `0` 可临时关闭邮件 |
 
-邮件正文是中文 Markdown 日报（多账号会汇总成一张表），并附带 `result.json`。不配置这三个 Secret 时，工作流自动跳过邮件，不影响签到。
+邮件正文是中文日报（由 Markdown 渲染成 HTML，多账号会汇总成一张表），并附带 `result.json`。不配置这三个 Secret 时，工作流自动跳过邮件，不影响签到。
 
 ### 4. 手动跑一次
 
@@ -300,7 +300,7 @@ npm test
 npm run checkin -- --status
 ```
 
-测试不需要真实账号，覆盖 Token 解析、错误码映射、日报和 webhook。
+测试不需要真实账号，覆盖 Token 解析、错误码映射、多账号解析、日报和 webhook。
 
 ## 致谢
 
