@@ -116,7 +116,7 @@ function runAccount(account, index, args, workDir) {
     cwd: process.cwd(),
     env,
     encoding: "utf8",
-    timeout: 5 * 60 * 1_000,
+    timeout: 9 * 60 * 1_000,
     maxBuffer: 16 * 1024 * 1024,
   });
 

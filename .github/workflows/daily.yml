@@ -21,7 +21,7 @@ concurrency:
 jobs:
   checkin:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       TZ: Asia/Shanghai
       # 无头模式即可；验证码按设备画像轮换 UA/视口，避免同一指纹被风控。

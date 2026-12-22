@@ -168,12 +168,33 @@ async function main() {
     }
 
     const { claimInBrowser } = await import("./lib/browser-claim.mjs");
-    const browserResult = await claimInBrowser({
+    const claimOptions = {
       token,
       origin,
       headless: process.env.XHX_HEADLESS !== "0",
       debugDir: args.debug ? process.env.XHX_DEBUG_DIR || "debug" : "",
-    });
+    };
+    // 验证码初始化在托管 runner 上偶尔会因网络/风控时序失败，整轮浏览器流程最多重跑一次。
+    const maxPasses = 2;
+    let browserResult = null;
+    let lastBrowserError = null;
+    for (let pass = 1; pass <= maxPasses; pass += 1) {
+      try {
+        browserResult = await claimInBrowser(claimOptions);
+        lastBrowserError = null;
+        break;
+      } catch (error) {
+        lastBrowserError = error;
+        const brief = String(error?.message || error).slice(0, 300);
+        if (pass < maxPasses) {
+          const pauseSec = 15;
+          warnings.push(`第 ${pass} 轮浏览器领取失败，${pauseSec} 秒后重试：${brief}`);
+          console.error(`[retry] pass ${pass} failed: ${brief}; retrying in ${pauseSec}s`);
+          await new Promise((resolve) => setTimeout(resolve, pauseSec * 1_000));
+        }
+      }
+    }
+    if (lastBrowserError) throw lastBrowserError;
     result.browser = browserResult.browser;
     result.deviceProfile = browserResult.deviceProfile || null;
     result.grantedPoints = browserResult.grantedPoints ?? null;
