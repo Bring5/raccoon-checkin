@@ -22,7 +22,7 @@ if (process.env.GITHUB_OUTPUT) {
   try {
     appendFileSync(
       process.env.GITHUB_OUTPUT,
-      `mail_subject=${report.subject.replace(/\r?\n/g, " ")}\n`,
+      `mail_subject=${report.subject.replace(/\r?\n/g, " ")}\nresult_status=${String(result.status || "").replace(/\r?\n/g, " ")}\n`,
       "utf8",
     );
   } catch (error) {

@@ -2,8 +2,11 @@ name: 小浣熊每日积分
 
 on:
   schedule:
-    # 08:17 Asia/Shanghai；GitHub 的定时任务可能延迟几分钟到半小时。
+    # 08:17 Asia/Shanghai；GitHub 的定时任务可能延迟几分钟到几小时。
     - cron: "17 0 * * *"
+    # 12:17 Asia/Shanghai 兜底：早上那次失败（例如验证码初始化超时）时再试一次；
+    # 若早上已经成功，这次只会查到 already_claimed（1 秒内结束）且不重复发邮件。
+    - cron: "17 4 * * *"
   workflow_dispatch:
     inputs:
       force_browser:
@@ -90,6 +93,7 @@ jobs:
           && env.MAIL_TO != ''
           && env.NOTIFY_EMAIL != 'false'
           && env.NOTIFY_EMAIL != '0'
+          && !(github.event_name == 'schedule' && github.event.schedule == '17 4 * * *' && steps.report.outputs.result_status == 'already_claimed')
         continue-on-error: true
         uses: dawidd6/action-send-mail@v3
         with:

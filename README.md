@@ -138,14 +138,17 @@ XHX_TOKEN=... node checkin.mjs --status
 
 ### 5. 定时任务
 
-工作流默认每天 **08:17（北京时间）** 运行：
+工作流默认每天 **08:17（北京时间）** 运行，并在 **12:17（北京时间）** 兜底再跑一次：
 
 ```yaml
 schedule:
-  - cron: "17 0 * * *"
+  - cron: "17 0 * * *"   # 08:17 北京时间
+  - cron: "17 4 * * *"   # 12:17 北京时间，兜底
 ```
 
-GitHub 的 cron 使用 UTC，且高峰期可能延迟几分钟到半小时。要改时间，把 UTC 时间写进 cron 即可（北京时间 = UTC+8）。
+早上那次失败（例如验证码初始化超时）时，中午会自动再试一次；如果早上已经领取成功，中午这次只会查到 `already_claimed`（约 1 秒结束），不会重复发邮件。
+
+GitHub 的 cron 使用 UTC，且高峰期可能延迟几分钟到几小时。要改时间，把 UTC 时间写进 cron 即可（北京时间 = UTC+8）。
 
 ## 本地使用
 
@@ -258,6 +261,10 @@ npm run status
 ### 返回 `1000204`
 
 今天已经领取过。这是正常结果，Actions 会显示成功。
+
+### `验证码初始化失败`（Actions 日志）
+
+阿里云验证码 SDK 的 `initAliyunCaptcha()` 返回后，`getInstance` 在托管 runner 上偶尔会晚一点才触发。脚本现在会等 `getInstance` 异步就绪（最多 6 秒）再继续，失败时还会把整轮浏览器流程在 15 秒后重跑一次；报错和日志里会带上初始化事件（`[captcha] init ok: ...`）方便排查。如果仍连续失败，看 artifact 里的 `debug/account-1/captcha-failure.json`。
 
 ### 被重定向到登录页 / `AUTH_ACCESS_TOKEN_MISSING`
 
