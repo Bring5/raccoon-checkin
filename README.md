@@ -264,7 +264,11 @@ npm run status
 
 ### `验证码初始化失败`（Actions 日志）
 
-阿里云验证码 SDK 的 `initAliyunCaptcha()` 返回后，`getInstance` 在托管 runner 上偶尔会晚一点才触发。脚本现在会等 `getInstance` 异步就绪（最多 6 秒）再继续，失败时还会把整轮浏览器流程在 15 秒后重跑一次；报错和日志里会带上初始化事件（`[captcha] init ok: ...`）方便排查。如果仍连续失败，看 artifact 里的 `debug/account-1/captcha-failure.json`。
+阿里云验证码 SDK 的 `initAliyunCaptcha()` 返回后，`getInstance` 偶尔会晚一点才触发。脚本会等 `getInstance` 异步就绪（最多 6 秒）再继续，失败时还会把整轮浏览器流程在 15 秒后重跑一次。12 月 23 日起已验证：每次运行会先检查系统 Chrome / Edge 并打印版本；SDK 改为在 Node 侧用 `page.addScriptTag` 注入，确保 `AliyunCaptchaConfig` 在 SDK 加载前已设置。若仍连续失败，看 artifact 里的 `debug/account-1/captcha-failure.json` 和 Actions 日志开头的「检查验证码浏览器」步骤。
+
+### 为什么托管 runner 上还会返回 `1000201`？
+
+滑块轨迹（变速、弧线、过冲回位）与 SDK 初始化修正后，本机无头 Chrome/Edge 与 Actions runner 上的强制自检都能通过验证码（`captchaVerified: true`）；但托管 runner 出口 IP 偶尔仍被阿里云风控直接判 `captcha_invalid`。工作流已保留每天 08:17、12:17 两次 cron 兜底，仍失败时会如实失败并生成失败日报。想要更稳定的验证码通过率，可改用自建机器或自托管 runner。
 
 ### 被重定向到登录页 / `AUTH_ACCESS_TOKEN_MISSING`
 
