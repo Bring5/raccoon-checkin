@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   checkin:
-    runs-on: windows-latest
+    runs-on: ${{ vars.XHX_RUNNER || 'windows-latest' }}
     timeout-minutes: 20
     # 验证码在部分 runner / 地区（克隆或共用 IP）下会被阿里云风控拒绝。
     # 单个账号失败时多账号任务继续处理其它账号，日报会如实标出失败账号。
