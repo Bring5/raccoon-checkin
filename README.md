@@ -150,6 +150,23 @@ schedule:
 
 GitHub 的 cron 使用 UTC，且高峰期可能延迟几分钟到几小时。要改时间，把 UTC 时间写进 cron 即可（北京时间 = UTC+8）。
 
+### 6. 自托管 runner（可选：托管 runner 被风控时使用）
+
+2026-12-24 起，小浣熊网关会对 GitHub 托管 runner（windows-latest / ubuntu-latest 等）的出口 IP 直接返回 **HTTP 403**（空响应），任何代码都拿不到结果。这时可以让 workflow 跑在你自己家里常开的 Windows 电脑或 NAS 上：
+
+1. 在仓库 **Settings → Actions → Runners → New self-hosted runner** 按提示下载、配置并启动 runner（Windows 需要 Node 22+ 和系统 Chrome/Edge）。
+2. 在仓库 **Settings → Secrets and variables → Actions → Variables** 新建变量 `XHX_RUNNER`，值填 runner 的 label（例如你注册时的名字 `raccoon-win-local`）。
+3. 不需要改 YAML：工作流已写成
+
+   ```yaml
+   runs-on: ${{ vars.XHX_RUNNER || 'windows-latest' }}
+   ```
+
+   设了 `XHX_RUNNER` 就在你的机器上跑；不设则仍然是 GitHub 托管 runner（开源用户默认）。
+
+设为自托管后，工作流会跳过 `setup-node` 与 Playwright 浏览器下载（直接使用本机 Node 和系统 Chrome），PowerShell 步骤也兼容 Windows PowerShell 5.1。请保持这台机器开机、runner 常驻（可把 `start-raccoon-runner.cmd` 放进「启动」文件夹），否则定时任务会一直排队。
+
+
 ## 本地使用
 
 ```bash
