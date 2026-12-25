@@ -1,0 +1,25 @@
+name: probe-egress
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - name: probe setting_info
+        shell: bash
+        env:
+          XHX_TOKEN: ${{ secrets.XHX_TOKEN }}
+        run: |
+          set +e
+          code=$(curl -s -o out.json -D headers.txt -w "%{http_code}" -H "Authorization: Bearer $XHX_TOKEN" -H "Accept: application/json" -H "X-Raccoon-Language: zh" https://xiaohuanxiong.com/api/web/office/v3/setting_info)
+          echo "HTTP=$code"
+          echo "--- headers"; head -c 800 headers.txt
+          echo; echo "--- body"; head -c 300 out.json; echo
+          echo "--- runner IP"; curl -s --max-time 10 https://api.ipify.org; echo
