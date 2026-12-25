@@ -73,16 +73,16 @@ jobs:
           )
           $found = $paths | Where-Object { Test-Path $_ }
           if ($found) {
-            $found | ForEach-Object { Write-Host "浏览器: $_ ($((Get-Item $_).VersionInfo.ProductVersion))" }
+            $found | ForEach-Object { Write-Host "Browser: $_ ($((Get-Item $_).VersionInfo.ProductVersion))" }
           } else {
-            Write-Host "⚠️ 未找到系统 Chrome/Edge，将回退 Playwright Chromium"
+            Write-Host "WARN: no system Chrome/Edge found; will fall back to Playwright Chromium"
           }
 
       - name: 检查 Token 是否配置
         shell: powershell
         run: |
           if ([string]::IsNullOrWhiteSpace($env:XHX_ACCOUNTS) -and [string]::IsNullOrWhiteSpace($env:XHX_TOKEN)) {
-            Write-Error "缺少仓库 Secret：XHX_ACCOUNTS（多账号）或 XHX_TOKEN（单账号）。请按 README 的步骤获取并配置。"
+            Write-Error "Missing repository Secret: XHX_ACCOUNTS (multi-account) or XHX_TOKEN (single-account). Follow the README to configure it."
             exit 1
           }
 
