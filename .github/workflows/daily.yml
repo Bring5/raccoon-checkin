@@ -48,7 +48,8 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v4
 
-      - name: 安装 Node.js
+      - name: 安装 Node.js（self-hosted 直接使用本机已装 Node）
+        if: ${{ vars.XHX_RUNNER == '' }}
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -58,6 +59,7 @@ jobs:
         run: npm ci
 
       - name: 安装 Playwright 浏览器（系统 Chrome 不可用时的兜底）
+        if: ${{ vars.XHX_RUNNER == '' }}
         run: npx playwright install chromium
 
       - name: 检查验证码浏览器（Chrome / Edge）
