@@ -61,7 +61,7 @@ jobs:
         run: npx playwright install chromium
 
       - name: 检查验证码浏览器（Chrome / Edge）
-        shell: pwsh
+        shell: powershell
         run: |
           $paths = @(
             "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
@@ -77,7 +77,7 @@ jobs:
           }
 
       - name: 检查 Token 是否配置
-        shell: pwsh
+        shell: powershell
         run: |
           if ([string]::IsNullOrWhiteSpace($env:XHX_ACCOUNTS) -and [string]::IsNullOrWhiteSpace($env:XHX_TOKEN)) {
             Write-Error "缺少仓库 Secret：XHX_ACCOUNTS（多账号）或 XHX_TOKEN（单账号）。请按 README 的步骤获取并配置。"
@@ -87,7 +87,7 @@ jobs:
       - name: 领取每日积分
         id: claim
         continue-on-error: true
-        shell: pwsh
+        shell: powershell
         run: |
           $ErrorActionPreference = "Continue"
           $nodeArgs = @("multi-checkin.mjs", "--debug")
@@ -100,7 +100,7 @@ jobs:
       - name: 生成日报
         if: always()
         id: report
-        shell: pwsh
+        shell: powershell
         run: node scripts/report.mjs
 
       - name: 发送邮件日报（可选）
