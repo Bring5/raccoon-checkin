@@ -71,6 +71,9 @@ test("buildReport 支持多账号汇总与邮件主题", () => {
   assert.equal(report.payload.total_accounts, 2);
   assert.equal(report.payload.accounts.length, 2);
   assert.equal(report.payload.granted_points, 600);
+  assert.equal(report.payload.summary, "✅ 12-17 已签到 2/2 · 今日 +600 积分");
+  assert.match(report.payload.report_text, /账号A 已签 · 剩余 1500/);
+  assert.match(report.payload.report_text, /总剩余 2400/);
 });
 
 test("buildReport 多账号有失败时整体标记失败", () => {
