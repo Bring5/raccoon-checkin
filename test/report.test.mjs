@@ -71,9 +71,15 @@ test("buildReport 支持多账号汇总与邮件主题", () => {
   assert.equal(report.payload.total_accounts, 2);
   assert.equal(report.payload.accounts.length, 2);
   assert.equal(report.payload.granted_points, 600);
-  assert.equal(report.payload.summary, "✅ 12-17 已签到 2/2 · 今日 +600 积分");
-  assert.match(report.payload.report_text, /账号A 已签 · 剩余 1500/);
-  assert.match(report.payload.report_text, /总剩余 2400/);
+  assert.equal(report.payload.summary, "✅ 2026-12-17 今日已领取 · 今日积分 600 · 可用 2400");
+  assert.match(report.payload.report_text, /日期：2026-12-17/);
+  assert.match(report.payload.report_text, /状态：今日已领取/);
+  assert.match(report.payload.report_text, /今日积分：600/);
+  assert.match(report.payload.report_text, /可用积分：2400/);
+  assert.match(report.payload.report_text, /今日合计：\+600/);
+  assert.match(report.payload.report_text, /账号A：✅ 领取成功（300） · 剩余 1500/);
+  assert.match(report.payload.report_text, /账号B：☑️ 今日已领取（0） · 剩余 900/);
+  assert.equal(report.payload.summary.split("\n").length, 1);
 });
 
 test("buildReport 多账号有失败时整体标记失败", () => {
