@@ -1,12 +1,8 @@
 name: 小浣熊每日积分
 
+# 每日定时已迁移到家里的 NAS（用户级 systemd timer，08:17 Asia/Shanghai）；
+# 这里保留手动触发用于排查、发版验证与兜底，避免和 NAS 定时重复领取。
 on:
-  schedule:
-    # 08:17 Asia/Shanghai；GitHub 的定时任务可能延迟几分钟到几小时。
-    - cron: "17 0 * * *"
-    # 12:17 Asia/Shanghai 兜底：早上那次失败（例如验证码初始化超时）时再试一次；
-    # 若早上已经成功，这次只会查到 already_claimed（1 秒内结束）且不重复发邮件。
-    - cron: "17 4 * * *"
   workflow_dispatch:
     inputs:
       force_browser:
