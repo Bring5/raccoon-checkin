@@ -82,6 +82,19 @@ test("buildReport 支持多账号汇总与邮件主题", () => {
   assert.equal(report.payload.summary.split("\n").length, 1);
 });
 
+test("Hermes 模板把账号名里的星号换成全角，避免微信 Markdown 斜体", () => {
+  const report = buildReport({
+    ok: true,
+    status: "already_claimed",
+    date: "2026-12-26",
+    totalAccounts: 1,
+    totalGrantedPoints: 0,
+    accounts: [{ account: "186****8269", ok: true, status: "already_claimed", availablePoints: 493 }],
+  });
+  assert.match(report.payload.report_text, /186＊＊＊＊8269：☑️ 今日已领取（0） · 剩余 493/);
+  assert.ok(!report.payload.report_text.includes("****"));
+});
+
 test("buildReport 多账号有失败时整体标记失败", () => {
   const report = buildReport({
     ok: false,
