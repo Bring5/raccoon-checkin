@@ -344,3 +344,17 @@ npm run checkin -- --status
 ## License
 
 [MIT](LICENSE)
+
+
+## 家庭 NAS 定时运行（推荐，绕过 GitHub 托管 runner 风控）
+
+GitHub 托管 runner 的机房出口 IP 容易被小浣熊/阿里云风控拒绝，因此更推荐在家里的 NAS 上直接运行：
+
+- 定时任务：用户级 systemd timer，每天 **08:17（Asia/Shanghai）**；
+- 入口脚本：`/volume1/docker/raccoon-checkin/bin/run.sh`（内部调用 `multi-checkin.mjs` 并生成日报）；
+- 账号凭据：`/volume1/docker/raccoon-checkin/state/accounts.json`（权限 `600`，不要提交到 Git、不要共享）；
+- 结果：`/volume1/docker/raccoon-checkin/data/result.json`；日志：`/volume1/docker/raccoon-checkin/logs/run-YYYYMMDD.log`；
+- 只读取并操作 `/volume1/docker/raccoon-checkin` 目录，不改其它项目；
+- 手动补跑：`systemctl --user start raccoon-checkin.service`；只读巡检：`/volume1/docker/raccoon-checkin/bin/run.sh --status`。
+
+GitHub Actions 保留 `workflow_dispatch` 手动触发用于排查/发版验证，不再自动定时，避免和 NAS 重复执行；NAS 上生成报告后如需邮件或 webhook，可在 `run.sh` 中配置。Token 当前约 30 天过期，需在到期前更新 `accounts.json` 中的 token。
