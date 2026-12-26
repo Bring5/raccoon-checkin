@@ -310,7 +310,10 @@ GitHub Actions 的 schedule 在高峰期会延迟，且仓库 60 天无活动后
 │   ├── accounts.mjs            # XHX_ACCOUNTS / 单账号回退解析
 │   ├── browser-claim.mjs       # 无头浏览器 + 设备画像轮换 + 阿里云滑块 + 页面内领取
 │   ├── token.mjs               # JWT 解析、过期判断、refresh
-│   └── report.mjs              # 中文日报、webhook
+│   ├── report.mjs              # 中文日报、webhook
+│   └── hermes-webhook.mjs      # Hermes V2 签名发送（可选）
+├── notify/
+│   └── hermes-checkin-script.py # Hermes 路由脚本（stdin JSON → summary/report_text）
 ├── scripts/
 │   ├── login.mjs               # 本地登录，读取 xhx_token
 │   └── report.mjs              # Actions Summary / webhook / 邮件正文
@@ -358,3 +361,18 @@ GitHub 托管 runner 的机房出口 IP 容易被小浣熊/阿里云风控拒绝
 - 手动补跑：`systemctl --user start raccoon-checkin.service`；只读巡检：`/volume1/docker/raccoon-checkin/bin/run.sh --status`。
 
 GitHub Actions 保留 `workflow_dispatch` 手动触发用于排查/发版验证，不再自动定时，避免和 NAS 重复执行；NAS 上生成报告后如需邮件或 webhook，可在 `run.sh` 中配置。Token 当前约 30 天过期，需在到期前更新 `accounts.json` 中的 token。
+
+## Hermes Webhook → 微信日报（可选，自托管）
+
+不用邮箱，也可以把日报推到你已接入 Hermes 的微信通道（`deliver_only: true`，不经过 AI 模型）。
+
+1. 在仓库 Secrets 配置：
+   - `HERMES_WEBHOOK_URL`：例如 NAS 上的 `http://172.17.0.3:8644/webhooks/raccoon-checkin`（docker bridge 地址，容器重建后可能变），或 `https://...` 公网地址；只允许 HTTPS、localhost 或 10/172.16-31/192.168/127 网段的内网 HTTP。
+   - `HERMES_WEBHOOK_SECRET`：Hermes 路由的 secret（至少 32 字符，不要写进仓库）。
+2. Hermes 路由使用 **generic V2 签名**，不是 GitHub 的 X-Hub-Signature-256（带了会走 GitHub 校验并被 401 拒绝，脚本因此不发它）：
+   - `X-Webhook-Timestamp`：Unix 秒；
+   - `X-Webhook-Signature-V2` = `hex(HMAC_SHA256(secret, "<timestamp>." + rawBody))`（±300 秒内有效）；
+   - `X-GitHub-Event: raccoon_checkin`（payload 顶层也有 `event_type: "raccoon_checkin"`）与 `X-GitHub-Delivery`。
+3. Hermes 侧（/opt/data，管理员/root 操作）：把 `notify/hermes-checkin-script.py`（等价文件 `notify/raccoon_checkin_push.py`）放到 `/opt/data/scripts/raccoon_checkin_push.py`；路由 `raccoon-checkin`：`events: ["raccoon_checkin"]`、`deliver: weixin`、`deliver_only: true`、`script: raccoon_checkin_push.py`、`prompt: "📮 小浣熊签到日报\n\n{summary}\n\n{report_text}"`。脚本把日报 payload 转成 `summary`/`report_text`，不联网、不调用模型。
+4. 验证：Hermes 返回 `{"status":"delivered"}` 才算送达；脚本写入 `::warning::Hermes 未送达` 并把步骤标失败。测试助手见 Hermes 的 `/opt/data/scripts/hermes_raccoon_test.py`（--dry）。
+5. 网络：GitHub 托管 runner 访问不到 NAS 内网。要在 NAS systemd timer 的 `run.sh` 里 export 这两个变量，或在 `workflow_dispatch` 的自托管 runner 上配置；不要把 8644 暴露公网。

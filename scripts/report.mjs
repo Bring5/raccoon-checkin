@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { appendFileSync, writeFileSync } from "node:fs";
 import { buildReport, readResult, sendWebhook } from "../lib/report.mjs";
+import { sendHermesWebhook } from "../lib/hermes-webhook.mjs";
 
 const result = readResult(process.argv[2] || "result.json");
 const report = buildReport(result);
@@ -40,6 +41,13 @@ if (webhookUrl) {
   }
 } else {
   console.log("ℹ️ 未配置 NOTIFY_WEBHOOK，跳过 webhook 通知");
+}
+
+const hermesUrl = String(process.env.HERMES_WEBHOOK_URL || "").trim();
+if (hermesUrl) {
+  const notify = await sendHermesWebhook(hermesUrl, report.payload, { secret: process.env.HERMES_WEBHOOK_SECRET });
+  if (notify.sent) console.log("✅ Hermes 微信通道已确认送达");
+  else { console.log(`::warning::Hermes 未送达：${notify.reason}`); process.exitCode = 1; }
 }
 
 if (result.ok !== true) {

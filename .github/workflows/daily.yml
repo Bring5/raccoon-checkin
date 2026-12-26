@@ -36,6 +36,9 @@ jobs:
       XHX_TOKEN: ${{ secrets.XHX_TOKEN }}
       XHX_ACCOUNTS: ${{ secrets.XHX_ACCOUNTS }}
       XHX_REFRESH_TOKEN: ${{ secrets.XHX_REFRESH_TOKEN }}
+      # Hermes 原生 Webhook → 微信日报（可选，secret 至少 32 字符）
+      HERMES_WEBHOOK_URL: ${{ secrets.HERMES_WEBHOOK_URL }}
+      HERMES_WEBHOOK_SECRET: ${{ secrets.HERMES_WEBHOOK_SECRET }}
       NOTIFY_WEBHOOK: ${{ secrets.NOTIFY_WEBHOOK }}
       # 邮件通知（可选）：不配置这三个 Secret 时自动跳过。
       SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}

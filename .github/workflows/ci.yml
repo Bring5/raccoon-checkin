@@ -28,6 +28,7 @@ jobs:
           node --check multi-checkin.mjs
           node --check lib/api.mjs
           node --check lib/accounts.mjs
+          node --check lib/hermes-webhook.mjs
           node --check lib/token.mjs
           node --check lib/browser-claim.mjs
           node --check lib/report.mjs
