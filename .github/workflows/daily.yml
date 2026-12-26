@@ -30,6 +30,11 @@ jobs:
     # 定时任务本身仍会因最终失败标红/发 GitHub 失败邮件；可配置下面两次 cron 兜底重试。
     env:
       TZ: Asia/Shanghai
+      # 本机 git 全局配置了代理（127.0.0.1:7897），代理没启动时 actions/checkout 会失败。
+      # 用 GIT_CONFIG_* 环境变量覆盖，让 git 直连 GitHub，不改用户的全局 git 配置。
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: http.proxy
+      GIT_CONFIG_VALUE_0: ""
       # 无头模式即可；验证码按设备画像轮换 UA/视口，避免同一指纹被风控。
       XHX_HEADLESS: "1"
       XHX_TOKEN: ${{ secrets.XHX_TOKEN }}
